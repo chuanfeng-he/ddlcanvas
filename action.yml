@@ -1,0 +1,86 @@
+name: "ddlcanvas — Animated SVG ER Diagram & Schema Doctor"
+description: "Render dark-mode CSS-animated SVG ER diagrams (or Mermaid/DBML) and audit SQL DDL or SQLite schemas for missing FK indexes and design flaws."
+branding:
+  icon: "database"
+  color: "blue"
+
+inputs:
+  input:
+    description: "Path to the .sql DDL file or .db / .sqlite database."
+    required: true
+  output:
+    description: "Output path for the rendered ER diagram (e.g. docs/schema.svg)."
+    required: false
+    default: "docs/schema.svg"
+  format:
+    description: "Diagram output format: svg, mermaid, dbml, or json."
+    required: false
+    default: "svg"
+  theme:
+    description: "SVG theme: midnight, emerald, or blueprint."
+    required: false
+    default: "midnight"
+  dialect:
+    description: "SQL dialect override: auto, postgres, mysql, or sqlite."
+    required: false
+    default: "auto"
+  fail-on:
+    description: "Minimum Schema Doctor severity that fails CI: critical, high, medium, low, or none."
+    required: false
+    default: "high"
+
+outputs:
+  diagram-path:
+    description: "Generated ER diagram file path."
+    value: ${{ steps.run-ddlcanvas.outputs.diagram_path }}
+  score:
+    description: "Schema Doctor health score (0-100)."
+    value: ${{ steps.run-ddlcanvas.outputs.score }}
+  grade:
+    description: "Schema Doctor health grade (A+, A, B, C, D, F)."
+    value: ${{ steps.run-ddlcanvas.outputs.grade }}
+  findings-count:
+    description: "Number of Schema Doctor findings."
+    value: ${{ steps.run-ddlcanvas.outputs.findings_count }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Install ddlcanvas
+      shell: bash
+      run: |
+        python -m pip install --upgrade pip
+        python -m pip install "${{ github.action_path }}"
+
+    - name: Render ER Diagram & Run Schema Doctor
+      id: run-ddlcanvas
+      shell: bash
+      env:
+        INPUT_FILE: ${{ inputs.input }}
+        OUTPUT_FILE: ${{ inputs.output }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_THEME: ${{ inputs.theme }}
+        INPUT_DIALECT: ${{ inputs.dialect }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        set -euo pipefail
+        mkdir -p "$(dirname "${OUTPUT_FILE}")"
+        ddlcanvas render "${INPUT_FILE}" -o "${OUTPUT_FILE}" --format "${INPUT_FORMAT}" --theme "${INPUT_THEME}" --dialect "${INPUT_DIALECT}"
+        echo "diagram_path=${OUTPUT_FILE}" >> "${GITHUB_OUTPUT}"
+        AUDIT_JSON="$(mktemp)"
+        ddlcanvas audit "${INPUT_FILE}" --dialect "${INPUT_DIALECT}" --format json --fail-on none > "${AUDIT_JSON}"
+        python - "${AUDIT_JSON}" >> "${GITHUB_OUTPUT}" <<'PY'
+        import json, sys
+        with open(sys.argv[1], encoding="utf-8") as fh:
+            report = json.load(fh)
+        print(f"score={report['score']}")
+        print(f"grade={report['grade']}")
+        print(f"findings_count={len(report['findings'])}")
+        PY
+        rm -f "${AUDIT_JSON}"
+        ddlcanvas audit "${INPUT_FILE}" --dialect "${INPUT_DIALECT}" --fail-on "${INPUT_FAIL_ON}"
