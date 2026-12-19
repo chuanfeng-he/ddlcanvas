@@ -10,6 +10,8 @@
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-10b981.svg)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-818cf8.svg)](LICENSE)
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-chuanfeng-he-ddlcanvas-c7cf03f9/badge.svg)](https://www.tensorblock.co/mcp/servers/github-chuanfeng-he-ddlcanvas-c7cf03f9)
+
 [**English**](README.md) | [**简体中文**](README.zh-CN.md)
 
 </div>
